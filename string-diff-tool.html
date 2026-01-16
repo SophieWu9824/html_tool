@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>字符串比对工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .input-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .input-box {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .input-box label {
+            display: block;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        textarea {
+            width: 100%;
+            height: 300px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .char-count {
+            margin-top: 10px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .button-section {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        button {
+            padding: 15px 40px;
+            font-size: 1.1em;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .btn-compare {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-compare:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0,0,0,0.15);
+        }
+
+        .btn-reset {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-reset:hover {
+            background: #da190b;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0,0,0,0.15);
+        }
+
+        .result-section {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: none;
+        }
+
+        .result-section.show {
+            display: block;
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .result-header.success {
+            color: #4CAF50;
+        }
+
+        .result-header.error {
+            color: #f44336;
+        }
+
+        .icon {
+            font-size: 2em;
+        }
+
+        .result-title {
+            font-size: 1.8em;
+            font-weight: bold;
+        }
+
+        .summary-box {
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .summary-box.success {
+            background: #e8f5e9;
+            border: 2px solid #4CAF50;
+            color: #2e7d32;
+        }
+
+        .summary-box.error {
+            background: #ffebee;
+            border: 2px solid #f44336;
+            color: #c62828;
+        }
+
+        .diff-list {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .diff-item {
+            background: #f5f5f5;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+
+        .diff-header {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+
+        .diff-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .diff-string {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+        }
+
+        .diff-label {
+            font-size: 0.85em;
+            color: #666;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        .diff-text {
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            word-break: break-all;
+            line-height: 1.6;
+        }
+
+        .highlight {
+            background: #ff5252;
+            color: white;
+            font-weight: bold;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+
+        .char-info {
+            margin-top: 10px;
+            font-size: 0.9em;
+            color: #f44336;
+            font-weight: bold;
+        }
+
+        @media (max-width: 768px) {
+            .input-section {
+                grid-template-columns: 1fr;
+            }
+
+            .diff-content {
+                grid-template-columns: 1fr;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>字符串比对工具</h1>
+
+        <div class="input-section">
+            <div class="input-box">
+                <label>字符串 1</label>
+                <textarea id="string1" placeholder="在此输入第一个字符串..."></textarea>
+                <div class="char-count">长度: <span id="count1">0</span> 字符</div>
+            </div>
+
+            <div class="input-box">
+                <label>字符串 2</label>
+                <textarea id="string2" placeholder="在此输入第二个字符串..."></textarea>
+                <div class="char-count">长度: <span id="count2">0</span> 字符</div>
+            </div>
+        </div>
+
+        <div class="button-section">
+            <button class="btn-compare" onclick="compareStrings()">开始比对</button>
+            <button class="btn-reset" onclick="resetAll()">重置</button>
+        </div>
+
+        <div id="resultSection" class="result-section"></div>
+    </div>
+
+    <script>
+        const string1Input = document.getElementById('string1');
+        const string2Input = document.getElementById('string2');
+        const count1 = document.getElementById('count1');
+        const count2 = document.getElementById('count2');
+        const resultSection = document.getElementById('resultSection');
+
+        string1Input.addEventListener('input', () => {
+            count1.textContent = string1Input.value.length;
+        });
+
+        string2Input.addEventListener('input', () => {
+            count2.textContent = string2Input.value.length;
+        });
+
+        function compareStrings() {
+            const str1 = string1Input.value;
+            const str2 = string2Input.value;
+
+            if (str1 === str2) {
+                showSuccess(str1.length);
+            } else {
+                const differences = findDifferences(str1, str2);
+                showDifferences(str1, str2, differences);
+            }
+
+            resultSection.classList.add('show');
+        }
+
+        function findDifferences(str1, str2) {
+            const maxLen = Math.max(str1.length, str2.length);
+            const diffs = [];
+
+            for (let i = 0; i < maxLen; i++) {
+                if (str1[i] !== str2[i]) {
+                    diffs.push({
+                        position: i,
+                        char1: str1[i] || '(空)',
+                        char2: str2[i] || '(空)',
+                        context1: str1.substring(Math.max(0, i - 20), Math.min(str1.length, i + 21)),
+                        context2: str2.substring(Math.max(0, i - 20), Math.min(str2.length, i + 21)),
+                        relativePos: i - Math.max(0, i - 20)
+                    });
+                }
+            }
+
+            return diffs;
+        }
+
+        function showSuccess(length) {
+            resultSection.innerHTML = `
+                <div class="result-header success">
+                    <span class="icon">✓</span>
+                    <span class="result-title">字符串完全一致</span>
+                </div>
+                <div class="summary-box success">
+                    两个字符串完全相同,长度均为 ${length} 字符
+                </div>
+            `;
+        }
+
+        function showDifferences(str1, str2, differences) {
+            let html = `
+                <div class="result-header error">
+                    <span class="icon">✗</span>
+                    <span class="result-title">字符串不一致</span>
+                </div>
+                <div class="summary-box error">
+                    <div style="margin-bottom: 10px;">⚠ 发现 ${differences.length} 处差异</div>
+                    <div>字符串 1 长度: ${str1.length} | 字符串 2 长度: ${str2.length}</div>
+                </div>
+                <div class="diff-list">
+            `;
+
+            differences.forEach((diff, index) => {
+                const context1Html = highlightChar(diff.context1, diff.relativePos);
+                const context2Html = highlightChar(diff.context2, diff.relativePos);
+
+                html += `
+                    <div class="diff-item">
+                        <div class="diff-header">差异 #${index + 1} - 位置: ${diff.position}</div>
+                        <div class="diff-content">
+                            <div class="diff-string">
+                                <div class="diff-label">字符串 1:</div>
+                                <div class="diff-text">${context1Html}</div>
+                                <div class="char-info">字符: ${formatChar(diff.char1)}</div>
+                            </div>
+                            <div class="diff-string">
+                                <div class="diff-label">字符串 2:</div>
+                                <div class="diff-text">${context2Html}</div>
+                                <div class="char-info">字符: ${formatChar(diff.char2)}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+            resultSection.innerHTML = html;
+        }
+
+        function highlightChar(text, position) {
+            return text.split('').map((char, i) => {
+                const displayChar = char === ' ' ? '␣' : char === '\n' ? '↵' : char;
+                return i === position ? 
+                    `<span class="highlight">${displayChar}</span>` : 
+                    displayChar;
+            }).join('');
+        }
+
+        function formatChar(char) {
+            if (char === ' ') return '(空格)';
+            if (char === '\n') return '(换行)';
+            if (char === '(空)') return char;
+            return `"${char}"`;
+        }
+
+        function resetAll() {
+            string1Input.value = '';
+            string2Input.value = '';
+            count1.textContent = '0';
+            count2.textContent = '0';
+            resultSection.classList.remove('show');
+            resultSection.innerHTML = '';
+        }
+    </script>
+</body>
+</html>

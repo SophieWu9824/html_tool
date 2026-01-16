@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON/JSONL 文件可视化工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 24px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 24px;
+            font-size: 32px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .upload-area {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            padding: 32px;
+            margin-bottom: 24px;
+            transition: transform 0.2s;
+        }
+
+        .upload-area.drag-over {
+            transform: scale(1.02);
+            box-shadow: 0 8px 12px rgba(0,0,0,0.15);
+        }
+
+        .upload-box {
+            border: 3px dashed #d1d5db;
+            border-radius: 12px;
+            padding: 48px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f9fafb;
+        }
+
+        .upload-box:hover, .upload-box.drag-over {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+
+        .upload-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .upload-text {
+            color: #6b7280;
+            margin-bottom: 16px;
+            font-size: 16px;
+        }
+
+        .upload-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 32px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            transition: all 0.3s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .upload-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .navigation {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 24px;
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .navigation.active {
+            display: flex;
+        }
+
+        .nav-button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .nav-button.prev {
+            background-color: #e5e7eb;
+            color: #374151;
+        }
+
+        .nav-button.prev:hover:not(:disabled) {
+            background-color: #d1d5db;
+            transform: translateX(-2px);
+        }
+
+        .nav-button.next {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .nav-button.next:hover:not(:disabled) {
+            transform: translateX(2px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .nav-button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .nav-info {
+            font-weight: 600;
+            color: #374151;
+            font-size: 16px;
+        }
+
+        .content-area {
+            display: none;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .content-area.active {
+            display: grid;
+        }
+
+        .content-panel {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            max-height: 700px;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 16px;
+            margin-bottom: 16px;
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+        .panel-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #1f2937;
+        }
+
+        .copy-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .copy-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .content-box {
+            flex: 1;
+            overflow-y: auto;
+            background-color: #f9fafb;
+            padding: 16px;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .field-item {
+            margin-bottom: 12px;
+            line-height: 1.6;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        .field-key {
+            color: #7c3aed;
+            font-weight: 700;
+            font-size: 14px;
+            min-width: fit-content;
+            font-family: 'Monaco', 'Courier New', monospace;
+        }
+
+        .field-value-wrapper {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .field-button {
+            background: white;
+            border: 1px solid #e5e7eb;
+            color: #1f2937;
+            cursor: pointer;
+            text-align: left;
+            word-break: break-word;
+            padding: 8px 12px;
+            border-radius: 6px;
+            transition: all 0.2s;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            width: 100%;
+            display: block;
+        }
+
+        .field-button:hover {
+            background: linear-gradient(135deg, #f0f4ff 0%, #faf5ff 100%);
+            border-color: #667eea;
+            transform: translateX(2px);
+            box-shadow: 0 2px 4px rgba(102, 126, 234, 0.1);
+        }
+
+        .field-value {
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            padding: 8px 12px;
+            background: white;
+            border-radius: 6px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .field-value.string {
+            color: #059669;
+        }
+
+        .field-value.number {
+            color: #dc2626;
+        }
+
+        .field-value.boolean {
+            color: #2563eb;
+        }
+
+        .field-value.null {
+            color: #6b7280;
+            font-style: italic;
+        }
+
+        .detail-content {
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 13px;
+            color: #1f2937;
+            white-space: pre-wrap;
+            word-break: break-word;
+            line-height: 1.8;
+        }
+
+        /* JSON 语法高亮 */
+        .json-key {
+            color: #7c3aed;
+            font-weight: 600;
+        }
+
+        .json-string {
+            color: #059669;
+        }
+
+        .json-number {
+            color: #dc2626;
+        }
+
+        .json-boolean {
+            color: #2563eb;
+            font-weight: 600;
+        }
+
+        .json-null {
+            color: #6b7280;
+            font-style: italic;
+        }
+
+        .placeholder-text {
+            text-align: center;
+            padding: 80px 20px;
+            color: #9ca3af;
+            font-size: 16px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 80px 20px;
+            color: white;
+            font-size: 20px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        /* 滚动条样式 */
+        .content-box::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        .content-box::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        .content-box::-webkit-scrollbar-thumb {
+            background: #667eea;
+            border-radius: 4px;
+        }
+
+        .content-box::-webkit-scrollbar-thumb:hover {
+            background: #764ba2;
+        }
+
+        .type-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 8px;
+            text-transform: uppercase;
+        }
+
+        .type-badge.object {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .type-badge.array {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .type-badge.string {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .type-badge.number {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        @media (max-width: 1200px) {
+            .content-area {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 JSON/JSONL 文件可视化工具</h1>
+
+        <!-- 文件上传区域 -->
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-box" id="uploadBox">
+                <div class="upload-icon">📤</div>
+                <p class="upload-text">拖拽 JSON 或 JSONL 文件到此处，或点击按钮选择文件</p>
+                <button class="upload-button" type="button" onclick="document.getElementById('fileInput').click()">
+                    选择文件
+                </button>
+                <input type="file" id="fileInput" accept=".jsonl,.json">
+            </div>
+        </div>
+
+        <!-- 导航区域 -->
+        <div class="navigation" id="navigation">
+            <button class="nav-button prev" onclick="previousItem()">
+                <span>◀</span>
+                上一条
+            </button>
+            <span class="nav-info" id="navInfo">第 1 条 / 共 0 条</span>
+            <button class="nav-button next" onclick="nextItem()">
+                下一条
+                <span>▶</span>
+            </button>
+        </div>
+
+        <!-- 内容展示区域 -->
+        <div class="content-area" id="contentArea">
+            <!-- 左侧：完整内容 -->
+            <div class="content-panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">📋 所有字段</h2>
+                </div>
+                <div class="content-box" id="fullContent">
+                    <div class="placeholder-text">等待加载数据...</div>
+                </div>
+            </div>
+
+            <!-- 右侧：详细内容 -->
+            <div class="content-panel">
+                <div class="panel-header">
+                    <h2 class="panel-title" id="detailTitle">🔍 详细内容</h2>
+                    <button class="copy-button" id="copyButton" onclick="copyContent()" style="display: none;">
+                        <span id="copyIcon">📋</span>
+                        <span id="copyText">复制</span>
+                    </button>
+                </div>
+                <div class="content-box" id="detailContent">
+                    <div class="placeholder-text">点击左侧字段查看详细内容</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 空状态 -->
+        <div class="empty-state" id="emptyState">
+            <p>请上传 JSON 或 JSONL 文件开始使用</p>
+        </div>
+    </div>
+
+    <script>
+        let jsonData = [];
+        let currentIndex = 0;
+        let selectedField = null;
+        let isJsonArray = false; // 标记是否为 JSON 数组格式
+
+        // 文件上传处理
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                loadFile(file);
+            }
+        });
+
+        // 拖拽上传
+        const uploadArea = document.getElementById('uploadArea');
+        const uploadBox = document.getElementById('uploadBox');
+
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            uploadArea.addEventListener(eventName, preventDefaults, false);
+            document.body.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            uploadArea.addEventListener(eventName, () => {
+                uploadBox.classList.add('drag-over');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            uploadArea.addEventListener(eventName, () => {
+                uploadBox.classList.remove('drag-over');
+            }, false);
+        });
+
+        uploadArea.addEventListener('drop', function(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length > 0) {
+                loadFile(files[0]);
+            }
+        }, false);
+
+        // 加载文件
+        function loadFile(file) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    const text = event.target.result;
+                    parseFileContent(text, file.name);
+                } catch (error) {
+                    alert('文件解析失败：' + error.message + '\n请确保上传的是有效的 JSON 或 JSONL 文件');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // 解析文件内容
+        function parseFileContent(text, filename) {
+            jsonData = [];
+            isJsonArray = false;
+
+            try {
+                // 尝试作为标准 JSON 解析
+                const parsed = JSON.parse(text);
+                
+                if (Array.isArray(parsed)) {
+                    // JSON 数组格式
+                    jsonData = parsed;
+                    isJsonArray = true;
+                } else {
+                    // 单个 JSON 对象
+                    jsonData = [parsed];
+                }
+            } catch (e) {
+                // 尝试作为 JSONL 解析
+                const lines = text.trim().split('\n').filter(line => line.trim());
+                jsonData = lines.map((line, index) => {
+                    try {
+                        return JSON.parse(line);
+                    } catch (err) {
+                        throw new Error(`第 ${index + 1} 行解析失败: ${err.message}`);
+                    }
+                });
+            }
+
+            if (jsonData.length === 0) {
+                alert('文件中没有有效的数据');
+                return;
+            }
+
+            currentIndex = 0;
+            selectedField = null;
+            updateUI();
+        }
+
+        // 上一条
+        function previousItem() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                selectedField = null;
+                updateUI();
+            }
+        }
+
+        // 下一条
+        function nextItem() {
+            if (currentIndex < jsonData.length - 1) {
+                currentIndex++;
+                selectedField = null;
+                updateUI();
+            }
+        }
+
+        // 选择字段
+        function selectField(key, value) {
+            selectedField = { key, value };
+            updateDetailPanel();
+        }
+
+        // 复制内容
+        function copyContent() {
+            if (selectedField) {
+                const text = renderValue(selectedField.value);
+                navigator.clipboard.writeText(text).then(() => {
+                    document.getElementById('copyIcon').textContent = '✓';
+                    document.getElementById('copyText').textContent = '已复制';
+                    setTimeout(() => {
+                        document.getElementById('copyIcon').textContent = '📋';
+                        document.getElementById('copyText').textContent = '复制';
+                    }, 2000);
+                });
+            }
+        }
+
+        // 渲染值
+        function renderValue(value) {
+            if (typeof value === 'object' && value !== null) {
+                return JSON.stringify(value, null, 2);
+            }
+            return String(value);
+        }
+
+        // 获取值的类型
+        function getValueType(value) {
+            if (value === null) return 'null';
+            if (Array.isArray(value)) return 'array';
+            return typeof value;
+        }
+
+        // 截断显示值
+        function truncateValue(value, maxLength = 200) {
+            const str = renderValue(value);
+            if (str.length <= maxLength) {
+                return str;
+            }
+            
+            // 对于长文本，显示前面部分
+            const lines = str.split('\n');
+            if (lines.length > 5) {
+                return lines.slice(0, 5).join('\n') + '\n... (点击查看完整内容)';
+            }
+            
+            return str.substring(0, maxLength) + '... (点击查看完整内容)';
+        }
+
+        // 语法高亮 JSON
+        function syntaxHighlight(json) {
+            if (typeof json !== 'string') {
+                json = JSON.stringify(json, null, 2);
+            }
+            
+            json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            
+            return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                let cls = 'json-number';
+                if (/^"/.test(match)) {
+                    if (/:$/.test(match)) {
+                        cls = 'json-key';
+                    } else {
+                        cls = 'json-string';
+                    }
+                } else if (/true|false/.test(match)) {
+                    cls = 'json-boolean';
+                } else if (/null/.test(match)) {
+                    cls = 'json-null';
+                }
+                return '<span class="' + cls + '">' + match + '</span>';
+            });
+        }
+
+        // 更新UI
+        function updateUI() {
+            if (jsonData.length === 0) {
+                document.getElementById('emptyState').style.display = 'block';
+                document.getElementById('navigation').classList.remove('active');
+                document.getElementById('contentArea').classList.remove('active');
+                return;
+            }
+
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('navigation').classList.add('active');
+            document.getElementById('contentArea').classList.add('active');
+
+            // 更新导航信息
+            document.getElementById('navInfo').textContent = `第 ${currentIndex + 1} 条 / 共 ${jsonData.length} 条`;
+            
+            // 更新按钮状态
+            const prevButton = document.querySelector('.nav-button.prev');
+            const nextButton = document.querySelector('.nav-button.next');
+            prevButton.disabled = currentIndex === 0;
+            nextButton.disabled = currentIndex === jsonData.length - 1;
+
+            // 更新内容
+            updateFullContent();
+            updateDetailPanel();
+        }
+
+        // 更新完整内容面板
+        function updateFullContent() {
+            const container = document.getElementById('fullContent');
+            if (jsonData.length === 0) {
+                container.innerHTML = '<div class="placeholder-text">没有找到数据</div>';
+                return;
+            }
+
+            const currentData = jsonData[currentIndex];
+            container.innerHTML = '';
+            
+            for (const [key, value] of Object.entries(currentData)) {
+                const valueType = getValueType(value);
+                const isComplex = valueType === 'object' || valueType === 'array';
+                const truncated = truncateValue(value);
+                
+                const fieldDiv = document.createElement('div');
+                fieldDiv.className = 'field-item';
+                
+                const keySpan = document.createElement('span');
+                keySpan.className = 'field-key';
+                keySpan.textContent = key + ':';
+                fieldDiv.appendChild(keySpan);
+                
+                const valueWrapper = document.createElement('div');
+                valueWrapper.className = 'field-value-wrapper';
+                
+                if (isComplex || (typeof value === 'string' && value.length > 100)) {
+                    const button = document.createElement('button');
+                    button.className = 'field-button';
+                    button.textContent = truncated;
+                    
+                    const typeBadge = document.createElement('span');
+                    typeBadge.className = `type-badge ${valueType}`;
+                    typeBadge.textContent = valueType;
+                    button.appendChild(document.createTextNode(' '));
+                    button.appendChild(typeBadge);
+                    
+                    button.onclick = (function(k, v) {
+                        return function() {
+                            selectField(k, v);
+                        };
+                    })(key, value);
+                    valueWrapper.appendChild(button);
+                } else {
+                    const valueSpan = document.createElement('span');
+                    valueSpan.className = `field-value ${valueType}`;
+                    
+                    if (value === null) {
+                        valueSpan.textContent = 'null';
+                    } else if (typeof value === 'boolean') {
+                        valueSpan.textContent = value.toString();
+                    } else {
+                        valueSpan.textContent = String(value);
+                    }
+                    
+                    valueWrapper.appendChild(valueSpan);
+                }
+                
+                fieldDiv.appendChild(valueWrapper);
+                container.appendChild(fieldDiv);
+            }
+        }
+
+        // 更新详细内容面板
+        function updateDetailPanel() {
+            const titleEl = document.getElementById('detailTitle');
+            const contentEl = document.getElementById('detailContent');
+            const copyButton = document.getElementById('copyButton');
+
+            if (selectedField) {
+                const valueType = getValueType(selectedField.value);
+                titleEl.innerHTML = `🔍 字段详情: <span style="color: #7c3aed;">${selectedField.key}</span>`;
+                
+                contentEl.innerHTML = '';
+                const pre = document.createElement('div');
+                pre.className = 'detail-content';
+                
+                const renderedValue = renderValue(selectedField.value);
+                
+                // 如果是对象或数组，使用语法高亮
+                if (valueType === 'object' || valueType === 'array') {
+                    pre.innerHTML = syntaxHighlight(renderedValue);
+                } else {
+                    pre.textContent = renderedValue;
+                    pre.className += ` ${valueType}`;
+                }
+                
+                contentEl.appendChild(pre);
+                copyButton.style.display = 'flex';
+            } else {
+                titleEl.textContent = '🔍 详细内容';
+                contentEl.innerHTML = '<div class="placeholder-text">点击左侧字段查看详细内容</div>';
+                copyButton.style.display = 'none';
+            }
+        }
+
+        // 初始化
+        updateUI();
+    </script>
+</body>
+</html>

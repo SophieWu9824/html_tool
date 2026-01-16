@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON 格式校验工具</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .tabs {
+            display: flex;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: none;
+            background: transparent;
+            font-size: 16px;
+            font-weight: 500;
+            color: #6c757d;
+        }
+
+        .tab:hover {
+            background: #e9ecef;
+        }
+
+        .tab.active {
+            background: white;
+            color: #667eea;
+            border-bottom: 3px solid #667eea;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        input[type="text"],
+        textarea,
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus,
+        textarea:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        textarea {
+            min-height: 120px;
+            font-family: 'Courier New', monospace;
+            resize: vertical;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            cursor: pointer;
+            background: #f8f9fa;
+        }
+
+        input[type="file"]:hover {
+            background: #e9ecef;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-right: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .result-section {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .result-section.show {
+            display: block;
+        }
+
+        .summary {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .summary-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            min-width: 150px;
+            margin: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .summary-card h3 {
+            font-size: 32px;
+            margin-bottom: 5px;
+        }
+
+        .summary-card.total h3 { color: #667eea; }
+        .summary-card.valid h3 { color: #28a745; }
+        .summary-card.invalid h3 { color: #dc3545; }
+
+        .summary-card p {
+            color: #6c757d;
+            font-size: 14px;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            max-height: 500px;
+            overflow-y: auto;
+            border-radius: 8px;
+            background: white;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        th {
+            background: #667eea;
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-valid {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-invalid {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .error-detail {
+            color: #dc3545;
+            font-size: 12px;
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .config-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        @media (max-width: 768px) {
+            .config-row {
+                grid-template-columns: 1fr;
+            }
+            
+            .summary {
+                flex-direction: column;
+            }
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📋 JSON 格式校验工具</h1>
+            <p>支持字符串、Excel、JSONL、CSV 等多种格式的 JSON 数据校验</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('string')">字符串校验</button>
+            <button class="tab" onclick="switchTab('file')">文件校验</button>
+        </div>
+
+        <div class="content">
+            <!-- 字符串校验 -->
+            <div id="string-tab" class="tab-content active">
+                <div class="form-group">
+                    <label>JSON 字符串</label>
+                    <textarea id="jsonString" placeholder='输入要校验的 JSON 字符串，例如：{"name": "test", "value": 123}'></textarea>
+                </div>
+                <button class="btn btn-primary" onclick="validateString()">开始校验</button>
+                <button class="btn btn-secondary" onclick="clearStringResult()">清空</button>
+            </div>
+
+            <!-- 文件校验 -->
+            <div id="file-tab" class="tab-content">
+                <div class="form-group">
+                    <label>选择文件 (支持 .xlsx, .xls, .jsonl, .csv)</label>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls,.jsonl,.csv">
+                </div>
+                
+                <div class="config-row">
+                    <div class="form-group">
+                        <label>目标字段名</label>
+                        <input type="text" id="targetField" value="chain" placeholder="要校验的 JSON 字段名">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>ID 字段名</label>
+                        <input type="text" id="idField" value="question_id" placeholder="数据 ID 字段名">
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" onclick="validateFile()">开始校验</button>
+                <button class="btn btn-secondary" onclick="clearFileResult()">清空</button>
+                <button class="btn btn-secondary" onclick="downloadReport()">下载报告</button>
+            </div>
+
+            <!-- 加载状态 -->
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p style="margin-top: 10px;">处理中...</p>
+            </div>
+
+            <!-- 结果展示 -->
+            <div class="result-section" id="resultSection">
+                <h2 style="margin-bottom: 20px;">校验结果</h2>
+                
+                <div class="summary">
+                    <div class="summary-card total">
+                        <h3 id="totalCount">0</h3>
+                        <p>总计</p>
+                    </div>
+                    <div class="summary-card valid">
+                        <h3 id="validCount">0</h3>
+                        <p>合法</p>
+                    </div>
+                    <div class="summary-card invalid">
+                        <h3 id="invalidCount">0</h3>
+                        <p>非法</p>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table id="resultTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>状态</th>
+                                <th>错误详情</th>
+                                <th>位置</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let validationResults = [];
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tab + '-tab').classList.add('active');
+            
+            document.getElementById('resultSection').classList.remove('show');
+        }
+
+        function validateJsonString(jsonStr) {
+            try {
+                JSON.parse(jsonStr);
+                return { isValid: true, error: 'JSON 格式合法' };
+            } catch (e) {
+                return { 
+                    isValid: false, 
+                    error: `JSON 格式错误: ${e.message}`
+                };
+            }
+        }
+
+        function validateString() {
+            const jsonStr = document.getElementById('jsonString').value.trim();
+            
+            if (!jsonStr) {
+                alert('请输入 JSON 字符串');
+                return;
+            }
+
+            const result = validateJsonString(jsonStr);
+            validationResults = [{
+                id: 'input',
+                isValid: result.isValid,
+                error: result.error,
+                position: '-'
+            }];
+
+            displayResults();
+        }
+
+        function clearStringResult() {
+            document.getElementById('jsonString').value = '';
+            document.getElementById('resultSection').classList.remove('show');
+        }
+
+        function clearFileResult() {
+            document.getElementById('fileInput').value = '';
+            document.getElementById('resultSection').classList.remove('show');
+        }
+
+        async function validateFile() {
+            const fileInput = document.getElementById('fileInput');
+            const targetField = document.getElementById('targetField').value.trim();
+            const idField = document.getElementById('idField').value.trim();
+
+            if (!fileInput.files.length) {
+                alert('请选择文件');
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const fileName = file.name.toLowerCase();
+
+            document.getElementById('loading').classList.add('show');
+            validationResults = [];
+
+            try {
+                if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+                    await validateExcelFile(file, targetField, idField);
+                } else if (fileName.endsWith('.jsonl')) {
+                    await validateJsonlFile(file, targetField, idField);
+                } else if (fileName.endsWith('.csv')) {
+                    await validateCsvFile(file, targetField, idField);
+                } else {
+                    alert('不支持的文件格式');
+                }
+
+                displayResults();
+            } catch (e) {
+                alert('文件处理错误: ' + e.message);
+            } finally {
+                document.getElementById('loading').classList.remove('show');
+            }
+        }
+
+        async function validateExcelFile(file, targetField, idField) {
+            const data = await file.arrayBuffer();
+            const workbook = XLSX.read(data, { type: 'array' });
+            const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+            const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+            jsonData.forEach((row, idx) => {
+                const id = row[idField] || `row_${idx}`;
+                const targetData = row[targetField];
+
+                let result;
+                if (targetData !== undefined) {
+                    const jsonStr = typeof targetData === 'string' ? targetData : JSON.stringify(targetData);
+                    result = validateJsonString(jsonStr);
+                } else {
+                    result = { isValid: false, error: `未找到目标字段 '${targetField}'` };
+                }
+
+                validationResults.push({
+                    id: id,
+                    isValid: result.isValid,
+                    error: result.isValid ? '' : result.error,
+                    position: `行 ${idx + 2}`
+                });
+            });
+        }
+
+        async function validateJsonlFile(file, targetField, idField) {
+            const text = await file.text();
+            const lines = text.split('\n').filter(line => line.trim());
+
+            lines.forEach((line, idx) => {
+                try {
+                    const data = JSON.parse(line);
+                    const id = data[idField] || `line_${idx + 1}`;
+                    const targetData = data[targetField];
+
+                    let result;
+                    if (targetData !== undefined) {
+                        const jsonStr = typeof targetData === 'string' ? targetData : JSON.stringify(targetData);
+                        result = validateJsonString(jsonStr);
+                    } else {
+                        result = { isValid: false, error: `未找到目标字段 '${targetField}'` };
+                    }
+
+                    validationResults.push({
+                        id: id,
+                        isValid: result.isValid,
+                        error: result.isValid ? '' : result.error,
+                        position: `行 ${idx + 1}`
+                    });
+                } catch (e) {
+                    validationResults.push({
+                        id: `line_${idx + 1}`,
+                        isValid: false,
+                        error: `行解析错误: ${e.message}`,
+                        position: `行 ${idx + 1}`
+                    });
+                }
+            });
+        }
+
+        async function validateCsvFile(file, targetField, idField) {
+            return new Promise((resolve, reject) => {
+                Papa.parse(file, {
+                    header: true,
+                    complete: function(results) {
+                        results.data.forEach((row, idx) => {
+                            const id = row[idField] || `row_${idx}`;
+                            const targetData = row[targetField];
+
+                            let result;
+                            if (targetData !== undefined) {
+                                result = validateJsonString(targetData);
+                            } else {
+                                result = { isValid: false, error: `未找到目标字段 '${targetField}'` };
+                            }
+
+                            validationResults.push({
+                                id: id,
+                                isValid: result.isValid,
+                                error: result.isValid ? '' : result.error,
+                                position: `行 ${idx + 2}`
+                            });
+                        });
+                        resolve();
+                    },
+                    error: function(error) {
+                        reject(error);
+                    }
+                });
+            });
+        }
+
+        function displayResults() {
+            const totalCount = validationResults.length;
+            const validCount = validationResults.filter(r => r.isValid).length;
+            const invalidCount = totalCount - validCount;
+
+            document.getElementById('totalCount').textContent = totalCount;
+            document.getElementById('validCount').textContent = validCount;
+            document.getElementById('invalidCount').textContent = invalidCount;
+
+            const tbody = document.getElementById('resultBody');
+            tbody.innerHTML = '';
+
+            validationResults.forEach(result => {
+                const row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${result.id}</td>
+                    <td><span class="status-badge ${result.isValid ? 'status-valid' : 'status-invalid'}">
+                        ${result.isValid ? '✓ 合法' : '✗ 非法'}
+                    </span></td>
+                    <td><span class="error-detail">${result.error}</span></td>
+                    <td>${result.position}</td>
+                `;
+            });
+
+            document.getElementById('resultSection').classList.add('show');
+        }
+
+        function downloadReport() {
+            if (validationResults.length === 0) {
+                alert('没有可下载的报告');
+                return;
+            }
+
+            const totalCount = validationResults.length;
+            const validCount = validationResults.filter(r => r.isValid).length;
+            const invalidCount = totalCount - validCount;
+
+            const reportData = validationResults.map(r => ({
+                'ID': r.id,
+                '状态': r.isValid ? '合法' : '非法',
+                '错误详情': r.error,
+                '位置': r.position
+            }));
+
+            reportData.push({
+                'ID': 'SUMMARY',
+                '状态': '',
+                '错误详情': `总计: ${totalCount}, 合法: ${validCount}, 非法: ${invalidCount}`,
+                '位置': ''
+            });
+
+            const ws = XLSX.utils.json_to_sheet(reportData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '校验报告');
+            
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+            XLSX.writeFile(wb, `JSON校验报告_${timestamp}.xlsx`);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XML数据可视化工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 30px;
+        }
+
+        .panel {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 400px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .tree-view {
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            padding: 15px;
+            height: 400px;
+            overflow: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+
+        .tree-node {
+            margin-left: 20px;
+            margin-top: 5px;
+        }
+
+        .tree-element {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .tree-element:hover {
+            background: #f0f0f0;
+        }
+
+        .tag-name {
+            color: #d73a49;
+            font-weight: bold;
+        }
+
+        .attr-name {
+            color: #6f42c1;
+        }
+
+        .attr-value {
+            color: #032f62;
+        }
+
+        .text-content {
+            color: #24292e;
+            margin-left: 20px;
+            padding: 5px 10px;
+            background: #f0f8ff;
+            border-left: 3px solid #4CAF50;
+            border-radius: 4px;
+            margin-top: 5px;
+            margin-bottom: 5px;
+            font-style: italic;
+        }
+
+        .inline-text {
+            color: #0066cc;
+            margin-left: 5px;
+            font-weight: normal;
+        }
+
+        .toggle {
+            display: inline-block;
+            width: 16px;
+            color: #666;
+            cursor: pointer;
+        }
+
+        .collapsed .children {
+            display: none;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 6px;
+            margin-top: 15px;
+            border: 1px solid #f5c6cb;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 12px;
+            border-radius: 6px;
+            margin-top: 15px;
+            border: 1px solid #c3e6cb;
+        }
+
+        @media (max-width: 968px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 XML数据可视化工具</h1>
+            <p>粘贴或输入XML数据，即时查看树形结构和统计信息</p>
+        </div>
+
+        <div class="main-content">
+            <div class="panel">
+                <div class="panel-title">📝 XML输入</div>
+                <textarea id="xmlInput" placeholder="在这里粘贴或输入XML数据...
+例如:
+<?xml version='1.0'?>
+<bookstore>
+  <book category='cooking'>
+    <title lang='en'>Everyday Italian</title>
+    <author>Giada De Laurentiis</author>
+    <year>2005</year>
+    <price>30.00</price>
+  </book>
+</bookstore>"></textarea>
+                <div class="button-group">
+                    <button class="btn-primary" onclick="parseXML()">
+                        ✨ 解析XML
+                    </button>
+                    <button class="btn-secondary" onclick="clearAll()">
+                        🗑️ 清空
+                    </button>
+                    <button class="btn-success" onclick="loadSample()">
+                        📄 加载示例
+                    </button>
+                </div>
+                <div id="message"></div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-title">🌲 树形结构</div>
+                <div class="tree-view" id="treeView">
+                    <div style="color: #999; text-align: center; padding: 50px 20px;">
+                        请在左侧输入XML数据并点击"解析XML"按钮
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div style="padding: 0 30px 30px 30px;">
+            <div class="panel">
+                <div class="panel-title">📊 统计信息</div>
+                <div class="stats" id="stats"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let xmlDoc = null;
+
+        function parseXML() {
+            const input = document.getElementById('xmlInput').value.trim();
+            const messageDiv = document.getElementById('message');
+            
+            if (!input) {
+                showMessage('请输入XML数据', 'error');
+                return;
+            }
+
+            try {
+                const parser = new DOMParser();
+                xmlDoc = parser.parseFromString(input, 'text/xml');
+                
+                const parserError = xmlDoc.querySelector('parsererror');
+                if (parserError) {
+                    throw new Error('XML格式错误');
+                }
+
+                visualizeXML(xmlDoc);
+                showStats(xmlDoc);
+                showMessage('XML解析成功！', 'success');
+            } catch (e) {
+                showMessage('解析错误: ' + e.message, 'error');
+                document.getElementById('treeView').innerHTML = '<div style="color: #999;">解析失败，请检查XML格式</div>';
+            }
+        }
+
+        function visualizeXML(doc) {
+            const treeView = document.getElementById('treeView');
+            treeView.innerHTML = '';
+            
+            const rootElement = doc.documentElement;
+            if (rootElement) {
+                treeView.appendChild(createTreeNode(rootElement));
+            }
+        }
+
+        function createTreeNode(element, level = 0) {
+            const container = document.createElement('div');
+            container.className = 'tree-node';
+            
+            const nodeDiv = document.createElement('div');
+            nodeDiv.className = 'tree-element';
+            
+            const hasChildren = element.children.length > 0;
+            
+            // 获取直接文本内容（不包括子元素的文本）
+            const directTextContent = Array.from(element.childNodes)
+                .filter(node => node.nodeType === 3)
+                .map(node => node.textContent.trim())
+                .filter(text => text)
+                .join(' ');
+            
+            const toggle = document.createElement('span');
+            toggle.className = 'toggle';
+            toggle.textContent = hasChildren ? '▼ ' : '  ';
+            nodeDiv.appendChild(toggle);
+            
+            const tagSpan = document.createElement('span');
+            tagSpan.className = 'tag-name';
+            tagSpan.textContent = '<' + element.tagName;
+            nodeDiv.appendChild(tagSpan);
+            
+            if (element.attributes.length > 0) {
+                for (let attr of element.attributes) {
+                    const attrSpan = document.createElement('span');
+                    attrSpan.innerHTML = ' <span class="attr-name">' + attr.name + '</span>=<span class="attr-value">"' + attr.value + '"</span>';
+                    nodeDiv.appendChild(attrSpan);
+                }
+            }
+            
+            const closeTag = document.createElement('span');
+            closeTag.className = 'tag-name';
+            
+            // 如果没有子元素且有文本内容，显示为行内形式
+            if (!hasChildren && directTextContent) {
+                closeTag.textContent = '>';
+                nodeDiv.appendChild(closeTag);
+                
+                const inlineText = document.createElement('span');
+                inlineText.className = 'inline-text';
+                inlineText.textContent = directTextContent;
+                nodeDiv.appendChild(inlineText);
+                
+                const endTag = document.createElement('span');
+                endTag.className = 'tag-name';
+                endTag.textContent = '</' + element.tagName + '>';
+                nodeDiv.appendChild(endTag);
+            } else {
+                closeTag.textContent = hasChildren || directTextContent ? '>' : '/>';
+                nodeDiv.appendChild(closeTag);
+            }
+            
+            container.appendChild(nodeDiv);
+            
+            // 如果有子元素或者有文本内容（块级显示）
+            if (hasChildren || (directTextContent && hasChildren)) {
+                const childrenDiv = document.createElement('div');
+                childrenDiv.className = 'children';
+                
+                // 如果有直接文本内容且有子元素，以块级形式显示
+                if (directTextContent && hasChildren) {
+                    const textDiv = document.createElement('div');
+                    textDiv.className = 'text-content';
+                    textDiv.innerHTML = '<strong>📝 文本内容:</strong> ' + directTextContent;
+                    childrenDiv.appendChild(textDiv);
+                }
+                
+                // 添加所有子元素
+                for (let child of element.children) {
+                    childrenDiv.appendChild(createTreeNode(child, level + 1));
+                }
+                
+                container.appendChild(childrenDiv);
+                
+                // 添加闭合标签
+                const closingTag = document.createElement('div');
+                closingTag.className = 'tree-element';
+                closingTag.innerHTML = '<span class="toggle">  </span><span class="tag-name"></' + element.tagName + '></span>';
+                childrenDiv.appendChild(closingTag);
+            }
+            
+            // 设置展开/折叠功能
+            if (hasChildren) {
+                toggle.style.cursor = 'pointer';
+                toggle.onclick = function(e) {
+                    e.stopPropagation();
+                    container.classList.toggle('collapsed');
+                    toggle.textContent = container.classList.contains('collapsed') ? '▶ ' : '▼ ';
+                };
+            }
+            
+            return container;
+        }
+
+        function showStats(doc) {
+            const statsDiv = document.getElementById('stats');
+            const elements = doc.getElementsByTagName('*');
+            const attributes = Array.from(elements).reduce((sum, el) => sum + el.attributes.length, 0);
+            const textNodes = Array.from(doc.querySelectorAll('*'))
+                .filter(el => el.childNodes.length > 0 && Array.from(el.childNodes).some(n => n.nodeType === 3 && n.textContent.trim()))
+                .length;
+            
+            const depth = getMaxDepth(doc.documentElement);
+            
+            statsDiv.innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-label">元素总数</div>
+                    <div class="stat-value">${elements.length}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">属性总数</div>
+                    <div class="stat-value">${attributes}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">文本节点</div>
+                    <div class="stat-value">${textNodes}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">最大深度</div>
+                    <div class="stat-value">${depth}</div>
+                </div>
+            `;
+        }
+
+        function getMaxDepth(element, currentDepth = 1) {
+            if (!element.children || element.children.length === 0) {
+                return currentDepth;
+            }
+            return Math.max(...Array.from(element.children).map(child => 
+                getMaxDepth(child, currentDepth + 1)
+            ));
+        }
+
+        function showMessage(msg, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.className = type;
+            messageDiv.textContent = msg;
+            setTimeout(() => {
+                messageDiv.className = '';
+                messageDiv.textContent = '';
+            }, 3000);
+        }
+
+        function clearAll() {
+            document.getElementById('xmlInput').value = '';
+            document.getElementById('treeView').innerHTML = '<div style="color: #999; text-align: center; padding: 50px 20px;">请在左侧输入XML数据并点击"解析XML"按钮</div>';
+            document.getElementById('stats').innerHTML = '';
+            document.getElementById('message').textContent = '';
+        }
+
+        function loadSample() {
+            const sample = `<?xml version="1.0" encoding="UTF-8"?>
+<bookstore>
+  <book category="cooking">
+    <title lang="en">Everyday Italian</title>
+    <author>Giada De Laurentiis</author>
+    <year>2005</year>
+    <price currency="USD">30.00</price>
+  </book>
+  <book category="children">
+    <title lang="en">Harry Potter</title>
+    <author>J.K. Rowling</author>
+    <year>2005</year>
+    <price currency="USD">29.99</price>
+  </book>
+  <book category="web">
+    <title lang="en">Learning XML</title>
+    <author>Erik T. Ray</author>
+    <year>2003</year>
+    <price currency="USD">39.95</price>
+  </book>
+</bookstore>`;
+            document.getElementById('xmlInput').value = sample;
+            parseXML();
+        }
+    </script>
+</body>
+</html>
