@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Markdown转PDF工具</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 16px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0;
+            min-height: 600px;
+        }
+
+        .input-section, .preview-section {
+            padding: 30px;
+        }
+
+        .input-section {
+            border-right: 1px solid #e0e0e0;
+            background: #f8f9fa;
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .file-input-wrapper {
+            margin-bottom: 20px;
+        }
+
+        .file-input-label {
+            display: inline-block;
+            padding: 12px 24px;
+            background: #667eea;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .file-input-label:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-name {
+            display: inline-block;
+            margin-left: 15px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .divider {
+            text-align: center;
+            margin: 20px 0;
+            color: #999;
+            font-weight: 500;
+        }
+
+        textarea {
+            width: 100%;
+            height: 400px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .preview-content {
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 30px;
+            min-height: 400px;
+            background: white;
+            overflow-y: auto;
+            max-height: 600px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 14px 28px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-preview {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-preview:hover:not(:disabled) {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-export {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-export:hover:not(:disabled) {
+            background: #218838;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(40, 167, 69, 0.4);
+        }
+
+        .btn-clear {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-clear:hover:not(:disabled) {
+            background: #c82333;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(220, 53, 69, 0.4);
+        }
+
+        .btn-print {
+            background: #17a2b8;
+            color: white;
+        }
+
+        .btn-print:hover:not(:disabled) {
+            background: #138496;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(23, 162, 184, 0.4);
+        }
+
+        .loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .loading.active {
+            display: flex;
+        }
+
+        .loading-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Markdown样式 */
+        .preview-content h1 { font-size: 28px; margin: 20px 0 16px; border-bottom: 2px solid #eee; padding-bottom: 10px; color: #333; }
+        .preview-content h2 { font-size: 24px; margin: 18px 0 14px; border-bottom: 1px solid #eee; padding-bottom: 8px; color: #333; }
+        .preview-content h3 { font-size: 20px; margin: 16px 0 12px; color: #333; }
+        .preview-content h4 { font-size: 18px; margin: 14px 0 10px; color: #333; }
+        .preview-content h5 { font-size: 16px; margin: 12px 0 8px; color: #333; }
+        .preview-content h6 { font-size: 14px; margin: 10px 0 6px; color: #333; }
+        .preview-content p { margin: 12px 0; line-height: 1.7; color: #333; }
+        .preview-content ul, .preview-content ol { margin: 12px 0; padding-left: 30px; }
+        .preview-content li { margin: 6px 0; line-height: 1.6; color: #333; }
+        .preview-content code { background: #f4f4f4; padding: 2px 6px; border-radius: 4px; font-family: 'Courier New', monospace; color: #c7254e; font-size: 13px; }
+        .preview-content pre { background: #282c34; padding: 0; border-radius: 8px; overflow-x: auto; margin: 12px 0; position: relative; }
+        .preview-content pre code { background: none; padding: 15px; color: #abb2bf; display: block; font-size: 13px; line-height: 1.5; overflow-x: auto; }
+        .preview-content .code-lang { 
+            background: #21252b; 
+            color: #61afef; 
+            padding: 4px 12px; 
+            font-size: 12px; 
+            font-family: 'Courier New', monospace;
+            border-bottom: 1px solid #181a1f;
+            font-weight: 600;
+        }
+        .preview-content blockquote { border-left: 4px solid #667eea; padding-left: 20px; margin: 12px 0; color: #666; font-style: italic; }
+        .preview-content a { color: #667eea; text-decoration: none; }
+        .preview-content a:hover { text-decoration: underline; }
+        .preview-content table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+        .preview-content th, .preview-content td { border: 1px solid #ddd; padding: 8px; text-align: left; color: #333; }
+        .preview-content th { background: #f8f9fa; font-weight: 600; }
+        .preview-content img { max-width: 100%; height: auto; border-radius: 8px; margin: 12px 0; }
+        .preview-content hr { border: none; border-top: 2px solid #eee; margin: 20px 0; }
+        .preview-content strong { color: #333; }
+        .preview-content em { color: #333; }
+
+        /* 打印样式 */
+        #printFrame {
+            position: absolute;
+            left: -9999px;
+            top: -9999px;
+        }
+
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printContent, #printContent * {
+                visibility: visible;
+            }
+            #printContent {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 968px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            .input-section {
+                border-right: none;
+                border-bottom: 1px solid #e0e0e0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="loading" id="loading">
+        <div class="loading-content">
+            <div class="spinner"></div>
+            <p>正在生成PDF，请稍候...</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h1>📄 Markdown转PDF工具</h1>
+            <p>支持文件上传或直接输入，实时预览并导出为PDF</p>
+        </div>
+
+        <div class="main-content">
+            <div class="input-section">
+                <h2 class="section-title">输入Markdown</h2>
+                
+                <div class="file-input-wrapper">
+                    <label for="fileInput" class="file-input-label">
+                        📁 选择MD文件
+                    </label>
+                    <input type="file" id="fileInput" accept=".md,.markdown,.txt">
+                    <span class="file-name" id="fileName"></span>
+                </div>
+
+                <div class="divider">或者直接输入</div>
+
+                <textarea id="mdInput" placeholder="在此输入Markdown内容...
+
+示例：
+# 标题一
+## 标题二
+
+这是一段**粗体**文字和*斜体*文字。
+
+- 列表项1
+- 列表项2
+
+### 代码示例
+
+```bash
+npm install
+npm start
+```
+
+```javascript
+console.log('Hello World');
+```
+
+```python
+def hello():
+    print("Hello World")
+```
+"></textarea>
+
+                <div class="button-group">
+                    <button class="btn-preview" onclick="updatePreview()">🔄 更新预览</button>
+                    <button class="btn-clear" onclick="clearAll()">🗑️ 清空</button>
+                </div>
+            </div>
+
+            <div class="preview-section">
+                <h2 class="section-title">预览效果</h2>
+                <div class="preview-content" id="preview">
+                    <p style="color: #999; text-align: center; margin-top: 100px;">预览内容将在此显示...</p>
+                </div>
+                <div class="button-group">
+                    <button class="btn-export" onclick="exportPDF()">📥 导出PDF</button>
+                    <button class="btn-print" onclick="printContent()">🖨️ 打印</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <iframe id="printFrame" name="printFrame"></iframe>
+
+    <script>
+        const { jsPDF } = window.jspdf;
+
+        // 配置marked
+        marked.setOptions({
+            breaks: true,
+            gfm: true,
+            headerIds: true,
+            mangle: false,
+            highlight: function(code, lang) {
+                if (lang) {
+                    return `<div class="code-lang">${lang}</div><code class="language-${lang}">${escapeHtml(code)}</code>`;
+                }
+                return `<code>${escapeHtml(code)}</code>`;
+            }
+        });
+
+        // HTML转义函数
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+
+        // 文件上传处理
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                document.getElementById('fileName').textContent = file.name;
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    document.getElementById('mdInput').value = event.target.result;
+                    updatePreview();
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        // 更新预览
+        function updatePreview() {
+            const mdText = document.getElementById('mdInput').value;
+            const preview = document.getElementById('preview');
+            
+            if (mdText.trim() === '') {
+                preview.innerHTML = '<p style="color: #999; text-align: center; margin-top: 100px;">预览内容将在此显示...</p>';
+                return;
+            }
+
+            const html = marked.parse(mdText);
+            preview.innerHTML = html;
+        }
+
+        // 清空所有内容
+        function clearAll() {
+            document.getElementById('mdInput').value = '';
+            document.getElementById('fileInput').value = '';
+            document.getElementById('fileName').textContent = '';
+            document.getElementById('preview').innerHTML = '<p style="color: #999; text-align: center; margin-top: 100px;">预览内容将在此显示...</p>';
+        }
+
+        // 打印功能
+        function printContent() {
+            const preview = document.getElementById('preview');
+            
+            if (preview.innerHTML.includes('预览内容将在此显示')) {
+                alert('请先输入或上传Markdown内容！');
+                return;
+            }
+
+            const printWindow = window.open('', 'printFrame');
+            printWindow.document.write(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <title>打印预览</title>
+                    <style>
+                        body {
+                            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+                            padding: 20mm;
+                            max-width: 210mm;
+                            margin: 0 auto;
+                            color: #333;
+                            line-height: 1.6;
+                        }
+                        h1 { font-size: 28px; margin: 20px 0 16px; border-bottom: 2px solid #eee; padding-bottom: 10px; page-break-after: avoid; }
+                        h2 { font-size: 24px; margin: 18px 0 14px; border-bottom: 1px solid #eee; padding-bottom: 8px; page-break-after: avoid; }
+                        h3 { font-size: 20px; margin: 16px 0 12px; page-break-after: avoid; }
+                        h4 { font-size: 18px; margin: 14px 0 10px; page-break-after: avoid; }
+                        h5 { font-size: 16px; margin: 12px 0 8px; page-break-after: avoid; }
+                        h6 { font-size: 14px; margin: 10px 0 6px; page-break-after: avoid; }
+                        p { margin: 12px 0; line-height: 1.7; orphans: 3; widows: 3; }
+                        ul, ol { margin: 12px 0; padding-left: 30px; }
+                        li { margin: 6px 0; line-height: 1.6; }
+                        code { background: #f4f4f4; padding: 2px 6px; border-radius: 4px; font-family: 'Courier New', monospace; color: #c7254e; font-size: 13px; }
+                        pre { background: #f0f0f0; padding: 0; border-radius: 8px; overflow: visible; margin: 12px 0; page-break-inside: avoid; border: 1px solid #ddd; }
+                        pre code { background: #f0f0f0; padding: 15px; color: #333; display: block; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
+                        .code-lang { 
+                            background: #e0e0e0; 
+                            color: #333; 
+                            padding: 4px 12px; 
+                            font-size: 11px; 
+                            font-family: 'Courier New', monospace;
+                            border-bottom: 1px solid #ccc;
+                            font-weight: 600;
+                            display: block;
+                        }
+                        blockquote { border-left: 4px solid #667eea; padding-left: 20px; margin: 12px 0; color: #666; font-style: italic; page-break-inside: avoid; }
+                        table { border-collapse: collapse; width: 100%; margin: 12px 0; page-break-inside: avoid; }
+                        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                        th { background: #f8f9fa; font-weight: 600; }
+                        img { max-width: 100%; height: auto; page-break-inside: avoid; }
+                        hr { border: none; border-top: 2px solid #eee; margin: 20px 0; }
+                        @page {
+                            size: A4;
+                            margin: 20mm;
+                        }
+                        @media print {
+                            body { padding: 0; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    ${preview.innerHTML}
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            
+            setTimeout(() => {
+                printWindow.print();
+            }, 250);
+        }
+
+        // 改进的PDF导出功能 - 智能分页避免截断
+        async function exportPDF() {
+            const preview = document.getElementById('preview');
+            
+            if (preview.innerHTML.includes('预览内容将在此显示')) {
+                alert('请先输入或上传Markdown内容！');
+                return;
+            }
+
+            document.getElementById('loading').classList.add('active');
+
+            try {
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = pdf.internal.pageSize.getHeight();
+                const margin = 15;
+                const contentWidth = pageWidth - 2 * margin;
+                const contentHeight = pageHeight - 2 * margin - 10; // 预留页码空间
+                const pxPerMm = 3.78; // 像素到毫米的转换比例
+
+                // 获取所有顶级内容块
+                const contentBlocks = getContentBlocks(preview);
+                
+                // 创建渲染容器的样式
+                const containerStyles = `
+                    width: ${contentWidth * pxPerMm}px;
+                    padding: 0;
+                    background: white;
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+                    font-size: 14px;
+                    line-height: 1.6;
+                    color: #333;
+                `;
+
+                const elementStyles = `
+                    <style>
+                        * { margin: 0; padding: 0; box-sizing: border-box; }
+                        h1 { font-size: 24px; margin: 16px 0 12px; border-bottom: 2px solid #eee; padding-bottom: 8px; color: #333; }
+                        h2 { font-size: 20px; margin: 14px 0 10px; border-bottom: 1px solid #eee; padding-bottom: 6px; color: #333; }
+                        h3 { font-size: 18px; margin: 12px 0 8px; color: #333; }
+                        h4 { font-size: 16px; margin: 10px 0 6px; color: #333; }
+                        h5 { font-size: 15px; margin: 8px 0 4px; color: #333; }
+                        h6 { font-size: 14px; margin: 6px 0 4px; color: #333; }
+                        p { margin: 10px 0; line-height: 1.7; color: #333; }
+                        ul, ol { margin: 10px 0; padding-left: 25px; }
+                        li { margin: 4px 0; line-height: 1.6; color: #333; }
+                        code { background: #f4f4f4; padding: 2px 5px; border-radius: 3px; font-family: 'Courier New', monospace; color: #c7254e; font-size: 12px; }
+                        pre { background: #f0f0f0; padding: 0; border-radius: 6px; margin: 10px 0; border: 1px solid #ddd; overflow: hidden; }
+                        pre code { background: #f0f0f0; padding: 12px; color: #333; display: block; font-size: 11px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; }
+                        .code-lang { background: #e0e0e0; color: #333; padding: 3px 10px; font-size: 10px; font-family: 'Courier New', monospace; border-bottom: 1px solid #ccc; font-weight: 600; }
+                        blockquote { border-left: 3px solid #667eea; padding-left: 15px; margin: 10px 0; color: #666; font-style: italic; }
+                        table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+                        th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; font-size: 13px; }
+                        th { background: #f8f9fa; font-weight: 600; }
+                        img { max-width: 100%; height: auto; border-radius: 6px; margin: 10px 0; }
+                        hr { border: none; border-top: 1px solid #eee; margin: 15px 0; }
+                        strong { color: #333; }
+                        em { color: #333; }
+                        a { color: #667eea; text-decoration: none; }
+                    </style>
+                `;
+
+                // 存储每页的内容块
+                let pages = [[]];
+                let currentPageHeight = 0;
+                let currentPage = 0;
+
+                // 逐块测量高度并分配到页面
+                for (let i = 0; i < contentBlocks.length; i++) {
+                    const block = contentBlocks[i];
+                    const blockHeight = await measureBlockHeight(block, containerStyles, elementStyles, pxPerMm);
+                    
+                    // 检查是否需要换页
+                    if (currentPageHeight + blockHeight > contentHeight && pages[currentPage].length > 0) {
+                        // 当前页放不下，换新页
+                        currentPage++;
+                        pages[currentPage] = [];
+                        currentPageHeight = 0;
+                    }
+                    
+                    // 如果单个块超过一页高度，需要特殊处理（这里简化处理，直接放入）
+                    pages[currentPage].push(block);
+                    currentPageHeight += blockHeight;
+                }
+
+                const totalPages = pages.length;
+
+                // 逐页渲染
+                for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
+                    if (pageIndex > 0) {
+                        pdf.addPage();
+                    }
+
+                    const pageBlocks = pages[pageIndex];
+                    
+                    // 创建当前页的临时容器
+                    const tempDiv = document.createElement('div');
+                    tempDiv.style.cssText = containerStyles;
+                    tempDiv.style.position = 'absolute';
+                    tempDiv.style.left = '-9999px';
+                    tempDiv.innerHTML = elementStyles + pageBlocks.join('');
+                    document.body.appendChild(tempDiv);
+
+                    // 渲染为canvas
+                    const canvas = await html2canvas(tempDiv, {
+                        scale: 2,
+                        useCORS: true,
+                        logging: false,
+                        backgroundColor: '#ffffff',
+                        windowWidth: tempDiv.scrollWidth,
+                        windowHeight: tempDiv.scrollHeight
+                    });
+
+                    document.body.removeChild(tempDiv);
+
+                    // 计算图片尺寸
+                    const imgWidth = contentWidth;
+                    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+                    // 添加到PDF
+                    const imgData = canvas.toDataURL('image/png');
+                    pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeight);
+
+                    // 添加页码 (X/Y 格式)
+                    pdf.setFontSize(9);
+                    pdf.setTextColor(150);
+                    const pageText = `${pageIndex + 1}/${totalPages}`;
+                    const textWidth = pdf.getTextWidth(pageText);
+                    pdf.text(pageText, pageWidth - margin - textWidth, pageHeight - 8);
+                }
+
+                // 保存PDF
+                pdf.save('markdown-export.pdf');
+
+            } catch (error) {
+                console.error('PDF生成失败:', error);
+                alert('PDF生成失败，请重试或使用打印功能！');
+            } finally {
+                document.getElementById('loading').classList.remove('active');
+            }
+        }
+
+        // 获取内容块（将HTML拆分为独立块）
+        function getContentBlocks(container) {
+            const blocks = [];
+            const children = container.children;
+            
+            for (let i = 0; i < children.length; i++) {
+                const child = children[i];
+                blocks.push(child.outerHTML);
+            }
+            
+            return blocks;
+        }
+
+        // 测量单个内容块的高度（毫米）
+        async function measureBlockHeight(blockHtml, containerStyles, elementStyles, pxPerMm) {
+            const tempDiv = document.createElement('div');
+            tempDiv.style.cssText = containerStyles;
+            tempDiv.style.position = 'absolute';
+            tempDiv.style.left = '-9999px';
+            tempDiv.style.visibility = 'hidden';
+            tempDiv.innerHTML = elementStyles + blockHtml;
+            document.body.appendChild(tempDiv);
+            
+            const height = tempDiv.offsetHeight / pxPerMm;
+            document.body.removeChild(tempDiv);
+            
+            return height + 2; // 添加少量间距
+        }
+    </script>
+</body>
+</html>
